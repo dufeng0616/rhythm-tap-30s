@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>30秒节奏卡点</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#10131f;color:#fff;overflow:hidden}
+#hud{display:flex;justify-content:space-between;padding:16px 20px;font-size:20px;font-weight:700}
+#hud small{display:block;font-size:12px;color:#9aa3c0;font-weight:400}
+#stage{position:relative;height:calc(100dvh - 170px);margin:0 12px;border-radius:24px;background:radial-gradient(circle at 50% 30%,#26305a,#171c30 70%);overflow:hidden;touch-action:manipulation}
+.note{position:absolute;width:84px;height:84px;margin:-42px;border-radius:50%;background:#ffb02e;border:4px solid #fff3;box-shadow:0 8px 30px #ffb02e66;display:grid;place-items:center;font-size:34px}
+.ring{position:absolute;width:84px;height:84px;margin:-42px;border-radius:50%;border:4px solid #7ee2a8;pointer-events:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
+#msg h1{font-size:34px;margin:0 0 10px}#msg p{color:#c6cdea;line-height:1.6}
+button{font-size:20px;font-weight:800;padding:14px 34px;border:0;border-radius:999px;background:#ffb02e;color:#221600}
+#judge{position:absolute;top:18px;width:100%;text-align:center;font-size:30px;font-weight:900;text-shadow:0 2px 12px #000}
+</style></head><body>
+<div id="hud"><div><small>分数</small><span id="score">0</span></div>
+<div style="text-align:center"><small>连击</small><span id="combo">0</span></div>
+<div style="text-align:right"><small>剩余</small><span id="time">30</span>s</div></div>
+<div id="stage"><div id="judge"></div>
+<div id="msg"><div><h1>🎵 30秒节奏卡点</h1>
+<p>星星出现后，绿圈会慢慢缩小。<br>绿圈和星星重合时点它，越准分越高！</p>
+<button id="start">开始游戏</button></div></div></div>
+<script>
+const stage=document.getElementById('stage'),msg=document.getElementById('msg'),
+scoreEl=document.getElementById('score'),comboEl=document.getElementById('combo'),
+timeEl=document.getElementById('time'),judgeEl=document.getElementById('judge');
+let score=0,combo=0,best=0,playing=false,endAt=0,spawnTimer,tickTimer,audio;
+function beep(f){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;
+g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.15);
+o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.16)}catch(e){}}
+function judge(t,c){judgeEl.textContent=t;judgeEl.style.color=c}
+function spawn(){
+ if(!playing)return;
+ const w=stage.clientWidth,h=stage.clientHeight;
+ const x=60+Math.random()*(w-120),y=80+Math.random()*(h-160);
+ const note=document.createElement('div');note.className='note';note.textContent='⭐';
+ note.style.left=x+'px';note.style.top=y+'px';
+ const ring=document.createElement('div');ring.className='ring';
+ ring.style.left=x+'px';ring.style.top=y+'px';
+ stage.append(ring,note);
+ const born=performance.now(),life=1100;let done=false;
+ (function anim(now){if(done)return;const p=(now-born)/life;
+   if(p>=1){done=true;note.remove();ring.remove();combo=0;comboEl.textContent=0;
+     judge('MISS','#ff7b7b');beep(160);return}
+   const s=2.2-1.2*p;ring.style.transform=`scale(${s})`;
+   ring.style.opacity=.35+.65*p;requestAnimationFrame(anim)})(born);
+ note.addEventListener('pointerdown',e=>{e.preventDefault();if(done||!playing)return;
+   done=true;const p=(performance.now()-born)/life,err=Math.abs(1-p);
+   let pts,label,color;
+   if(err<.12){pts=100;label='PERFECT +100';color='#7ee2a8';beep(880)}
+   else if(err<.28){pts=60;label='GOOD +60';color='#ffd166';beep(660)}
+   else{pts=20;label='OK +20';color='#c6cdea';beep(440)}
+   score+=pts+combo*2;combo++;best=Math.max(best,combo);
+   scoreEl.textContent=score;comboEl.textContent=combo;judge(label,color);
+   note.remove();ring.remove()});
+}
+function finish(){playing=false;clearInterval(spawnTimer);clearInterval(tickTimer);
+ stage.querySelectorAll('.note,.ring').forEach(e=>e.remove());
+ const rank=score>=1800?'S · 节奏大师':score>=1200?'A · 很稳':score>=700?'B · 不错':'C · 再来一把';
+ msg.style.display='grid';
+ msg.innerHTML=`<div><h1>🏁 ${score} 分</h1><p>评级 ${rank}<br>最高连击 ${best}</p><button onclick="location.reload()">再来一把</button></div>`}
+document.getElementById('start').onclick=()=>{
+ msg.style.display='none';playing=true;endAt=Date.now()+30000;beep(660);
+ spawn();spawnTimer=setInterval(spawn,620);
+ tickTimer=setInterval(()=>{const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
+  timeEl.textContent=left;if(left<=0)finish()},200)};
+</script></body></html>
